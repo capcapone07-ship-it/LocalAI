@@ -1,0 +1,45 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -q LocalAI.zip
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Get llama.xcframework
+        working-directory: LocalAI
+        run: |
+          mkdir -p Frameworks && cd Frameworks
+          if curl -fL -o x.zip https://github.com/ggml-org/llama.cpp/releases/download/b7999/llama-b7999-xcframework.zip; then
+            unzip -q x.zip && rm x.zip
+            if [ ! -d llama.xcframework ]; then mv "$(find . -maxdepth 3 -name llama.xcframework | head -1)" . ; fi
+          else
+            git clone --depth 1 --branch b7999 https://github.com/ggml-org/llama.cpp ../llama.cpp
+            (cd ../llama.cpp && ./build-xcframework.sh)
+            cp -R ../llama.cpp/build-apple/llama.xcframework .
+          fi
+          ls
+      - name: Generate project
+        working-directory: LocalAI
+        run: xcodegen generate
+      - name: Build
+        working-directory: LocalAI
+        run: |
+          xcodebuild -project LocalAI.xcodeproj -scheme LocalAI -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        working-directory: LocalAI
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/LocalAI.app Payload/
+          zip -qry LocalAI.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalAI-ipa
+          path: LocalAI/LocalAI.ipa
