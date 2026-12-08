@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip project
-        run: unzip -q LocalAI.zip
+        run: unzip -q LocalMadeByMe.zip
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Get llama.xcframework
